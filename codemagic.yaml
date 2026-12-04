@@ -1,0 +1,99 @@
+workflows:
+  ios-unsigned-sideload:
+    name: Venceu? — iOS IPA sem assinatura (xtool / Sideload)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      node: latest
+      xcode: latest
+      cocoapods: default
+      vars:
+        EXPO_NO_TELEMETRY: "1"
+        CI: "1"
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/Library/Caches/CocoaPods
+    scripts:
+      - name: Instalar dependências JS
+        script: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps
+
+      - name: Gerar projeto nativo iOS (Expo Prebuild)
+        script: |
+          set -euo pipefail
+          npx expo prebuild --platform ios --clean --no-install
+
+      - name: Configurar NODE_BINARY e remover entitlements pagos para Apple ID gratuito
+        script: |
+          set -euo pipefail
+          # Garante que o Xcode encontre o binário do Node ao gerar o bundle JS em Release
+          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
+
+          # Contas Apple gratuitas (xtool / Sideloadly / AltStore) não permitem a capability
+          # Push Notifications (aps-environment). Removê-la evita erro de assinatura no sideload
+          # mantendo as notificações locais funcionando normalmente.
+          find ios -name "*.entitlements" | while read -r ent; do
+            echo "Ajustando entitlements em: $ent"
+            /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$ent" 2>/dev/null || true
+          done
+
+      - name: Instalar CocoaPods
+        script: |
+          set -euo pipefail
+          export LANG=en_US.UTF-8
+          cd ios
+          pod install --repo-update
+
+      - name: Compilar iOS Release sem assinatura (iphoneos ARM64)
+        script: |
+          set -euo pipefail
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "Erro: nenhum arquivo .xcworkspace encontrado em ios/"
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Compilando workspace=$WORKSPACE scheme=$SCHEME"
+
+          mkdir -p "$CM_BUILD_DIR/build/ios"
+          xcodebuild archive \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -sdk iphoneos \
+            -configuration Release \
+            -archivePath "$CM_BUILD_DIR/build/ios/Venceu.xcarchive" \
+            DEVELOPMENT_TEAM="" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            ENABLE_BITCODE=NO
+
+      - name: Empacotar .ipa sem assinatura (Payload/*.app)
+        script: |
+          set -euo pipefail
+          APP_PATH=$(find "$CM_BUILD_DIR/build/ios/Venceu.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Erro: nenhum bundle .app encontrado no archive"
+            exit 1
+          fi
+          echo "Empacotando app: $APP_PATH"
+
+          STAGING_DIR="$CM_BUILD_DIR/build/ios/staging"
+          IPA_DIR="$CM_BUILD_DIR/build/ios/ipa"
+          rm -rf "$STAGING_DIR" "$IPA_DIR"
+          mkdir -p "$STAGING_DIR/Payload" "$IPA_DIR"
+
+          cp -R "$APP_PATH" "$STAGING_DIR/Payload/"
+          cd "$STAGING_DIR"
+          zip -qry "$IPA_DIR/Venceu-unsigned.ipa" Payload
+
+          echo "IPA gerado com sucesso:"
+          ls -lh "$IPA_DIR/Venceu-unsigned.ipa"
+          unzip -l "$IPA_DIR/Venceu-unsigned.ipa" | head -n 20
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log

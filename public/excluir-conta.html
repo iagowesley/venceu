@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exclusão de Conta e Dados — Venceu?</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #F7F8F5;
+      color: #18211D;
+      line-height: 1.6;
+      margin: 0;
+      padding: 32px 20px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border-radius: 24px;
+      padding: 32px;
+      border: 1px solid #E3E8E3;
+    }
+    h1 { color: #245C46; margin-top: 0; font-size: 28px; }
+    h2 { color: #245C46; font-size: 19px; margin-top: 24px; }
+    p, li { color: #3D4943; font-size: 15px; }
+    .badge {
+      display: inline-block;
+      background: #D9EFE4;
+      color: #174231;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .btn {
+      display: inline-block;
+      background: #245C46;
+      color: #FFFFFF;
+      text-decoration: none;
+      padding: 14px 24px;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-top: 12px;
+    }
+    a { color: #245C46; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="badge">Venceu? App — Exclusão de Dados</span>
+    <h1>Como excluir sua conta e seus dados no Venceu?</h1>
+    <p>Você tem controle total sobre sua conta e seus dados cadastrados no aplicativo <strong>Venceu?</strong> (`com.venceu.app`).</p>
+
+    <h2>Opção 1: Exclusão imediata dentro do aplicativo</h2>
+    <ol>
+      <li>Abra o aplicativo <strong>Venceu?</strong> e acesse a aba <strong>Perfil</strong>;</li>
+      <li>Toque em <strong>Configurações e conta</strong> (ou em <strong>Segurança e privacidade</strong>);</li>
+      <li>Toque em <strong>Excluir conta</strong> (ou <strong>Solicitar exclusão da conta</strong>) e confirme.</li>
+    </ol>
+    <p>Sua conta do Firebase Authentication e todos os seus vencimentos e histórico serão removidos imediatamente.</p>
+
+    <h2>Opção 2: Solicitação de exclusão via web / e-mail</h2>
+    <p>Caso já tenha desinstalado o aplicativo e deseje solicitar a exclusão completa da sua conta e de todos os dados associados ao seu e-mail:</p>
+    <a class="btn" href="mailto:iagowesley234@gmail.com?subject=Solicita%C3%A7%C3%A3o%20de%20Exclus%C3%A3o%20de%20Conta%20-%20Venceu%3F&body=Ol%C3%A1%2C%20solicito%20a%20exclus%C3%A3o%20permanente%20da%20minha%20conta%20e%20de%20todos%20os%20dados%20associados%20ao%20meu%20e-mail%20no%20aplicativo%20Venceu%3F.">Solicitar exclusão por e-mail</a>
+
+    <h2>Quais dados são excluídos?</h2>
+    <ul>
+      <li>Credenciais de login e perfil do usuário (`users/{uid}`);</li>
+      <li>Todos os vencimentos, documentos, garantias e assinaturas cadastrados (`users/{uid}/expirations`);</li>
+      <li>Todo o histórico de pagamentos e renovações (`users/{uid}/history`).</li>
+    </ul>
+    <p>Prazo máximo de processamento para solicitações via e-mail: até 48 horas úteis, sem retenção residual.</p>
+    <p><a href="/privacidade">Ver Política de Privacidade</a></p>
+  </div>
+</body>
+</html>

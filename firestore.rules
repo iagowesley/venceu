@@ -1,0 +1,324 @@
+rules_version = '2';
+
+// =============================================================================
+// Assumed Data Model — "Venceu?" (Database: venceu-db)
+// =============================================================================
+//
+// Auth: Firebase Authentication (Email/Password and Google Sign-In).
+// All data is strictly owner-scoped under users/{uid}.
+//
+// 1. Collection: users
+//    Document ID: {uid} (must match request.auth.uid)
+//    Fields:
+//      - displayName: string (required, 1..80 chars)
+//      - email: string (required, 3..254 chars, immutable on update; must match
+//               request.auth.token.email when token has an email)
+//      - createdAt: timestamp (required, == request.time on create, immutable)
+//      - updatedAt: timestamp (required, == request.time on every write)
+//      - onboardingCompleted: bool (optional)
+//      - notificationsEnabled: bool (optional)
+//      - theme: string (optional, 'system' | 'light' | 'dark')
+//      - focusCategories: list<string> (optional, size <= 12, valid category enum)
+//      - defaultReminders: list<string> (optional, size <= 6, valid reminder enum)
+//      - planTier: string (optional, 'free' | 'plus')
+//      - billingCycle: string | null (optional, 'monthly' | 'yearly')
+//      - planRenewsAt: timestamp | null (optional)
+//
+// 2. Subcollection: users/{uid}/expirations
+//    Document ID: {expirationId}
+//    Fields:
+//      - title: string (required, 1..120 chars)
+//      - category: string (required, valid category enum)
+//      - dueDate: timestamp (required)
+//      - amount: number | null (optional, 0..10000000 BRL)
+//      - recurrence: string (required, 'none' | 'weekly' | 'monthly' | 'quarterly' | 'yearly')
+//      - reminders: list<string> (required, size <= 6, valid reminder enum)
+//      - notes: string | null (optional, <= 1000 chars)
+//      - provider: string | null (optional, <= 120 chars)
+//      - documentNumber: string | null (optional, <= 64 chars)
+//      - showInWallet: bool (optional)
+//      - status: string (required, 'active' | 'completed')
+//      - completedAt: timestamp | null (optional)
+//      - createdAt: timestamp (required, == request.time on create, immutable)
+//      - updatedAt: timestamp (required, == request.time on every write)
+//
+// 3. Subcollection: users/{uid}/history
+//    Document ID: {historyId}
+//    Append-only log (create, read, delete allowed; update forbidden).
+//    Fields:
+//      - expirationId: string (required, 1..128 chars)
+//      - title: string (required, 1..120 chars)
+//      - category: string (required, valid category enum)
+//      - amount: number | null (optional, 0..10000000 BRL)
+//      - action: string (required, 'paid' | 'renewed' | 'completed')
+//      - previousDueDate: timestamp (required)
+//      - nextDueDate: timestamp | null (optional)
+//      - createdAt: timestamp (required, == request.time on create)
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    }
+
+    function emailMatchesAuthToken(email) {
+      return !('email' in request.auth.token) ||
+             !(request.auth.token.email is string) ||
+             email == request.auth.token.email;
+    }
+
+    function isValidCategory(category) {
+      return category is string &&
+             category in [
+               'bills',
+               'subscriptions',
+               'documents',
+               'insurance',
+               'warranties',
+               'health',
+               'groceries',
+               'vehicle',
+               'other'
+             ];
+    }
+
+    function isValidCategoryList(categories, maxSize) {
+      return categories is list &&
+             categories.size() <= maxSize &&
+             categories.toSet().hasOnly([
+               'bills',
+               'subscriptions',
+               'documents',
+               'insurance',
+               'warranties',
+               'health',
+               'groceries',
+               'vehicle',
+               'other'
+             ]);
+    }
+
+    function isValidReminderList(reminders, maxSize) {
+      return reminders is list &&
+             reminders.size() <= maxSize &&
+             reminders.toSet().hasOnly([
+               'same_day',
+               '1_day',
+               '3_days',
+               '7_days',
+               '15_days',
+               '30_days'
+             ]);
+    }
+
+    function isValidAmount(amount) {
+      return amount == null ||
+             (amount is number && amount >= 0 && amount <= 10000000);
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // =========================================================================
+    // Domain Validators (Called on BOTH create and update)
+    // =========================================================================
+
+    function isValidUserProfile(data) {
+      let allowedFields = [
+        'displayName',
+        'email',
+        'createdAt',
+        'updatedAt',
+        'onboardingCompleted',
+        'notificationsEnabled',
+        'theme',
+        'focusCategories',
+        'defaultReminders',
+        'planTier',
+        'billingCycle',
+        'planRenewsAt'
+      ];
+      let requiredFields = ['displayName', 'email', 'createdAt', 'updatedAt'];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             isValidEmail(data.email) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time &&
+             (!('onboardingCompleted' in data) || data.onboardingCompleted is bool) &&
+             (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+             (!('theme' in data) || (data.theme is string && data.theme in ['system', 'light', 'dark'])) &&
+             (!('focusCategories' in data) || isValidCategoryList(data.focusCategories, 12)) &&
+             (!('defaultReminders' in data) || isValidReminderList(data.defaultReminders, 6)) &&
+             (!('planTier' in data) || (data.planTier is string && data.planTier in ['free', 'plus'])) &&
+             (!('billingCycle' in data) || data.billingCycle == null || (data.billingCycle is string && data.billingCycle in ['monthly', 'yearly'])) &&
+             (!('planRenewsAt' in data) || data.planRenewsAt == null || data.planRenewsAt is timestamp);
+    }
+
+    function isValidExpiration(data) {
+      let allowedFields = [
+        'title',
+        'category',
+        'dueDate',
+        'amount',
+        'recurrence',
+        'reminders',
+        'notes',
+        'provider',
+        'documentNumber',
+        'showInWallet',
+        'status',
+        'completedAt',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'title',
+        'category',
+        'dueDate',
+        'recurrence',
+        'reminders',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             isValidCategory(data.category) &&
+             data.dueDate is timestamp &&
+             (!('amount' in data) || isValidAmount(data.amount)) &&
+             data.recurrence is string &&
+             data.recurrence in ['none', 'weekly', 'monthly', 'quarterly', 'yearly'] &&
+             isValidReminderList(data.reminders, 6) &&
+             isValidOptionalString(data, 'notes', 1000) &&
+             isValidOptionalString(data, 'provider', 120) &&
+             isValidOptionalString(data, 'documentNumber', 64) &&
+             (!('showInWallet' in data) || data.showInWallet is bool) &&
+             data.status is string &&
+             data.status in ['active', 'completed'] &&
+             (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidHistoryEntry(data) {
+      let allowedFields = [
+        'expirationId',
+        'title',
+        'category',
+        'amount',
+        'action',
+        'previousDueDate',
+        'nextDueDate',
+        'createdAt'
+      ];
+      let requiredFields = [
+        'expirationId',
+        'title',
+        'category',
+        'action',
+        'previousDueDate',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             data.expirationId is string &&
+             data.expirationId.size() >= 1 &&
+             data.expirationId.size() <= 128 &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             isValidCategory(data.category) &&
+             (!('amount' in data) || isValidAmount(data.amount)) &&
+             data.action is string &&
+             data.action in ['paid', 'renewed', 'completed'] &&
+             data.previousDueDate is timestamp &&
+             (!('nextDueDate' in data) || data.nextDueDate == null || data.nextDueDate is timestamp) &&
+             data.createdAt is timestamp &&
+             data.createdAt == request.time;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data) &&
+                       request.resource.data.createdAt == request.time &&
+                       emailMatchesAuthToken(request.resource.data.email);
+      allow update: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt', 'email']);
+      allow delete: if isOwner(uid);
+
+      match /expirations/{expirationId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         isValidExpiration(request.resource.data) &&
+                         request.resource.data.createdAt == request.time;
+        allow update: if isOwner(uid) &&
+                         isValidExpiration(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /history/{historyId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         isValidHistoryEntry(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "project_info": {
+    "project_number": "703766494085",
+    "project_id": "venceu-3990f",
+    "storage_bucket": "venceu-3990f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:703766494085:android:dbb35cae47945b06d022ec",
+        "android_client_info": {
+          "package_name": "com.venceu.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "703766494085-9d1edesn8hgvdmta8r926kshukcoo5m1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.venceu.app",
+            "certificate_hash": "5538b9e51c3f8d28d25acd3a9b7752864d0e8f4a"
+          }
+        },
+        {
+          "client_id": "703766494085-n757401m67bbifhe4i3jmb6rlr6cifom.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.venceu.app",
+            "certificate_hash": "0b98f2e8bbedd6299c5afdda76811f644a19568e"
+          }
+        },
+        {
+          "client_id": "703766494085-s539qd9jpsb3qprdst8nr6f1asin4auc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.venceu.app",
+            "certificate_hash": "b32858afef4ba2a91e620939b3f7f103fce03d5e"
+          }
+        },
+        {
+          "client_id": "703766494085-tvotot2bja2snf1mqs5crc12mb4hf9f1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.venceu.app",
+            "certificate_hash": "83c53fb9561aa82e7d96ee15fe06bddc1de8cdb5"
+          }
+        },
+        {
+          "client_id": "703766494085-id5not1kk0rp7ng623q0ms33ggeb2tn6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnSZNWMvk_5Pn9pBebGLCS9qpNYxyNwk8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "703766494085-id5not1kk0rp7ng623q0ms33ggeb2tn6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
